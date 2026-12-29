@@ -52,13 +52,14 @@ jobs:
           exiftool -q -overwrite_original -GPSLatitude=43.6532 -GPSLatitudeRef=N -GPSLongitude=79.3832 -GPSLongitudeRef=W bad/a.png
           run() {
             docker run --rm -v "$PWD:/tmp/lint" -e PLUGINS="file://$PLUGIN" -e ENABLE_LINTERS=PICTURES_PHOTO_CHECK -e SARIF_REPORTER=true \
-              -e FLAVOR_SUGGESTIONS=false -e FILTER_REGEX_INCLUDE="$1/" -e REPORT_OUTPUT_FOLDER="/tmp/lint/reports/$1" -e VALIDATE_ALL_CODEBASE=true \
+              -e FLAVOR_SUGGESTIONS=false -e PICTURES_PHOTO_CHECK_ARGUMENTS=--look-for=location,owner -e FILTER_REGEX_INCLUDE="$1/" -e REPORT_OUTPUT_FOLDER="/tmp/lint/reports/$1" -e VALIDATE_ALL_CODEBASE=true \
               ghcr.io/oxsecurity/megalinter-ci_light:beta > "$1.txt" 2>&1
           }
           run good || { cat good.txt; exit 1; }
           tail -40 good.txt
           if run bad; then cat bad.txt; exit 1; fi
           tail -60 bad.txt
+          grep -q "Command: .photo-check --look-for=location,owner bad" bad.txt
           grep -q "carries the place where it was taken" bad.txt
           if grep -rq "43.65" bad.txt reports; then exit 1; fi
           sudo python3 -c "
