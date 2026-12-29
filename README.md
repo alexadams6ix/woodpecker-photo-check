@@ -5,7 +5,7 @@ Stops photos that carry a GPS position, a camera serial number or no credit befo
 ```yaml
 steps:
   - name: photos
-    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.1.0
+    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.2.0
     settings:
       paths: static
 ```
@@ -18,7 +18,7 @@ It is also a plugin for [MegaLinter](https://megalinter.io), version 11 or the b
 
 ```yaml
 PLUGINS:
-  - https://raw.githubusercontent.com/alexadams6ix/woodpecker-photo-check/1.1.0/mega-linter-plugin-photo-check/photo-check.megalinter-descriptor.yml
+  - https://raw.githubusercontent.com/alexadams6ix/woodpecker-photo-check/1.2.0/mega-linter-plugin-photo-check/photo-check.megalinter-descriptor.yml
 PICTURES_PHOTO_CHECK_ARGUMENTS: ["--look-for=location,owner"]
 ```
 

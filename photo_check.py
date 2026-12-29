@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 PICTURES = (
     ".jpg",
@@ -129,12 +129,28 @@ def printable(text: str) -> str:
     return "".join(sign if sign.isprintable() else "?" for sign in text)
 
 
-def files_below(home: str) -> list[str]:
-    found = []
-    for folder, folders, names in os.walk(home):
+def files_below(home: str, skip: list[re.Pattern]) -> list[str]:
+    found, closed = [], []
+    for folder, folders, names in os.walk(home, onerror=closed.append):
         folders[:] = sorted(f for f in folders if f not in ALWAYS_SKIPPED)
         found += (os.path.relpath(os.path.join(folder, name), home) for name in sorted(names))
+    for folder in (os.path.relpath(error.filename, home) for error in closed):
+        if not fits(folder, skip):
+            raise Wrong(f"the folder {printable(folder)} can't be read. If that is fine, name it in skip")
     return found
+
+
+def check_folder(home: str) -> None:
+    """Nothing found has to mean that nothing is there. A closed folder or a slip in a name must not look like that."""
+    if not os.access(home, os.R_OK | os.X_OK):
+        raise Wrong("the workspace can't be read by the user of this container")
+    if (known := os.environ.get("PHOTO_CHECK_SEES")) and not os.path.lexists(os.path.join(home, known)):
+        raise Wrong("Docker looks at another folder than the agent. Is the agent itself in a container?")
+    for text in words("paths"):
+        place = os.path.normpath(text)
+        outside = os.path.isabs(place) or place.split(os.sep)[0] == ".."
+        if not re.search(r"[*?]", text) and (outside or not os.path.lexists(os.path.join(home, place))):
+            raise Wrong(f"paths names {printable(text)}, and the workspace has no such file or folder")
 
 
 def changed_files() -> list[str] | None:
@@ -154,9 +170,10 @@ def inside(home: str, path: str) -> bool:
 
 
 def chosen(home: str) -> list[str]:
+    check_folder(home)
     paths, skip = patterns("paths"), patterns("skip")
     changed = changed_files() if switch("changed_only") else None
-    found = [path for path in (files_below(home) if changed is None else changed) if path.lower().endswith(KINDS)]
+    found = [path for path in (files_below(home, skip) if changed is None else changed) if path.lower().endswith(KINDS)]
     found = [path for path in found if (not paths or fits(path, paths)) and not fits(path, skip)]
     return list(dict.fromkeys(path for path in found if inside(home, path)))
 

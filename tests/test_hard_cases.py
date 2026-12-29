@@ -1,5 +1,6 @@
 """Files, settings and names that are meant to slip through, or that did in an earlier version."""
 
+import os
 import pathlib
 import shutil
 import struct
@@ -28,12 +29,44 @@ class Settings(Repository):
         for name in ("hero.png", "content/a.png", "content/x/y/b.png", "[slug]/c.png", "img/deep/d.png"):
             self.photo(name, *PLACE)
         cases = {"content/**/*.png": 2, "**/*.png": 5, "*.png": 1, "img/*.png": 0, "[slug]/c.png": 1}
-        cases |= {"[slug],img": 2, "content/?.png": 1, "./": 5, "hero": 0, "**": 5}
+        cases |= {"[slug],img": 2, "content/?.png": 1, "./": 5, "hero.png": 1, "**": 5}
         for paths, count in cases.items():
             log = self.run_plugin(paths=paths)[1]
             self.assertIn(f"{count} of {count} files" if count else "No pictures", log, paths)
         self.assertIn("No pictures", self.run_plugin(skip=".")[1])
         self.assertIn("5 of 5", self.run_plugin(look_for="nothing", ai_pictures="./")[1])
+
+
+class NothingFound(Repository):
+    """No picture found has to mean that there is none."""
+
+    def test_a_name_that_is_not_there(self):
+        self.photo("static/a.png", *PLACE)
+        for paths in ("statik", "static,statik", '["static\n"]', "/static", "/etc", "../repo"):
+            code, log = self.run_plugin(paths=paths)
+            self.assertEqual((code, "no such file or folder" in log), (2, True), paths)
+        self.assertEqual(self.run_plugin(paths="statik/**")[0], 0)
+
+    @unittest.skipIf(os.getuid() == 0, "root reads everything")
+    def test_a_folder_that_is_closed(self):
+        self.photo("static/a.png")
+        closed = self.home / "static" / "private"
+        closed.mkdir()
+        closed.chmod(0)
+        self.addCleanup(closed.chmod, 0o700)
+        code, log = self.run_plugin()
+        self.assertEqual(code, 2)
+        self.assertIn("static/private can't be read", log)
+        self.assertEqual(self.run_plugin(skip="static/private")[0], 0)
+        self.home.chmod(0o300)
+        self.addCleanup(self.home.chmod, 0o700)
+        self.assertIn("workspace can't be read", self.run_plugin(changed_only="true")[1])
+
+    def test_docker_looks_at_another_folder(self):
+        self.photo("a.png")
+        self.assertEqual(self.run_plugin(extra={"PHOTO_CHECK_SEES": "a.png"})[0], 0)
+        code, log = self.run_plugin(extra={"PHOTO_CHECK_SEES": "package.json"})
+        self.assertEqual((code, "another folder" in log), (2, True))
 
 
 class Tags(Repository):

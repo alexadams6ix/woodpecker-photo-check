@@ -2,7 +2,7 @@
 # MegaLinter plugin: what do the pictures and videos of a repository give away?
 #
 #   PLUGINS:
-#     - https://raw.githubusercontent.com/alexadams6ix/woodpecker-photo-check/1.1.0/mega-linter-plugin-photo-check/photo-check.megalinter-descriptor.yml
+#     - https://raw.githubusercontent.com/alexadams6ix/woodpecker-photo-check/1.2.0/mega-linter-plugin-photo-check/photo-check.megalinter-descriptor.yml
 descriptor_id: PICTURES
 descriptor_type: other
 descriptor_flavors:
@@ -45,8 +45,8 @@ linters:
               echo "271030b6882de268b7a6b45d62289b549b1560bb2803df135c421b78f62856c7  /tmp/exiftool.tar.gz" | sha256sum -c - && \
               mkdir -p /opt/exiftool && tar -xzf /tmp/exiftool.tar.gz -C /opt/exiftool --strip-components=1 && rm /tmp/exiftool.tar.gz && \
               ln -sf /opt/exiftool/exiftool /usr/local/bin/exiftool && \
-              curl -fsSL -o /usr/local/bin/photo-check https://raw.githubusercontent.com/alexadams6ix/woodpecker-photo-check/1.1.0/photo_check.py && \
-              echo "14d7cd329d3e7f8b1cae1a9328513f8553f3dce9d4e250712893e21d351a0555  /usr/local/bin/photo-check" | sha256sum -c - && \
+              curl -fsSL -o /usr/local/bin/photo-check https://raw.githubusercontent.com/alexadams6ix/woodpecker-photo-check/1.2.0/photo_check.py && \
+              echo "8c905f8ad732f18f0e9ca01d5758e10327282bbeb7b067a852e301b221973275  /usr/local/bin/photo-check" | sha256sum -c - && \
               chmod +x /usr/local/bin/photo-check
     native_install:
       method: runtime_provided

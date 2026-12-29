@@ -45,7 +45,7 @@ jobs:
           npx --yes mega-linter-runner@beta --check-plugin "$PLUGIN"
       - name: Real runs, one that must pass and one that must fail
         run: |
-          sed -i "s|woodpecker-photo-check/1.1.0/photo_check|woodpecker-photo-check/${{ github.event.pull_request.head.sha || github.sha }}/photo_check|" "$PLUGIN"
+          sed -i "s|woodpecker-photo-check/1.2.0/photo_check|woodpecker-photo-check/${{ github.event.pull_request.head.sha || github.sha }}/photo_check|" "$PLUGIN"
           sudo apt-get install -y -q libimage-exiftool-perl > /dev/null
           mkdir -p site/good site/bad && cp -r mega-linter-plugin-photo-check site/ && cd site
           printf '%s' iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== | base64 -d | tee good/a.png good/b.png bad/a.png > bad/b.png

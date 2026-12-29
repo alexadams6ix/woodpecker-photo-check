@@ -17,7 +17,7 @@ It reads files with [ExifTool](https://exiftool.org/). Everything happens inside
 
 | Settings Name  | Default    | Description |
 | -------------- | ---------- | ----------- |
-| `paths`        | _all_      | Folders, files or patterns to look at, for example `static,content/**/*.jpg`. `*` stays in one folder, `**` goes through all of them. |
+| `paths`        | _all_      | Folders, files or patterns to look at, for example `static,content/**/*.jpg`. `*` stays in one folder, `**` goes through all of them. A plain name that is not there stops the step. |
 | `skip`         | _none_     | Folders, files or patterns to leave out. `.git` and `node_modules` are always left out. |
 | `changed_only` | `false`    | Look only at the files of this push or pull request. If Woodpecker doesn't list them (a manual or cron run, more than 500 files), everything is looked at. |
 | `look_for`     | `location` | What a file must not carry: `location` (GPS position), `owner` (serial number of camera or lens, name of the camera's owner). `nothing` switches this off. |
@@ -35,7 +35,7 @@ Stop a pull request that brings a photo with a position:
 ```yaml
 steps:
   - name: photos
-    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.1.0
+    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.2.0
     settings:
       paths: static
       changed_only: true
@@ -48,7 +48,7 @@ Clean the photos for the website, and ask for a credit on each one:
 ```yaml
 steps:
   - name: photos
-    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.1.0
+    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.2.0
     settings:
       paths: static/team,static/press
       look_for: location,owner
