@@ -17,7 +17,7 @@ It reads files with [ExifTool](https://exiftool.org/). Everything happens inside
 
 | Settings Name  | Default    | Description |
 | -------------- | ---------- | ----------- |
-| `paths`        | _all_      | Folders, files or patterns to look at, for example `static,content/**/*.jpg`. |
+| `paths`        | _all_      | Folders, files or patterns to look at, for example `static,content/**/*.jpg`. `*` stays in one folder, `**` goes through all of them. |
 | `skip`         | _none_     | Folders, files or patterns to leave out. `.git` and `node_modules` are always left out. |
 | `changed_only` | `false`    | Look only at the files of this push or pull request. If Woodpecker doesn't list them (a manual or cron run, more than 500 files), everything is looked at. |
 | `look_for`     | `location` | What a file must not carry: `location` (GPS position), `owner` (serial number of camera or lens, name of the camera's owner). `nothing` switches this off. |
@@ -26,7 +26,7 @@ It reads files with [ExifTool](https://exiftool.org/). Everything happens inside
 | `clean`        | `false`    | Take out what `look_for` finds, in this workspace, before the next step builds or uploads. Your repository stays as it was. |
 | `warn_only`    | `false`    | Report, but never fail the step. |
 
-It looks at JPEG, PNG, WebP, HEIC, AVIF, JPEG XL, TIFF, GIF, DNG, MP4, MOV and M4V. A file that can't be read is reported too: often it is a Git LFS pointer.
+It looks at JPEG, PNG, WebP, HEIC, AVIF, TIFF, GIF, DNG, MP4, MOV and M4V. A file that can't be read is reported too: often it is a Git LFS pointer.
 
 ## Examples
 
@@ -74,8 +74,10 @@ The log names each file and what is wrong with it:
 
 - **The log never shows the position, the serial number or a name.** Logs are often public.
 - `location` means coordinates. A city typed into a caption field is left alone.
-- `clean` changes only the note inside the file. The picture is not compressed again.
+- Clips inside a file are read too: motion photos, and the track in which action cameras and drones write down where they are.
+- `clean` changes only the notes inside a file. The picture is not compressed again. What can't be taken out, such as a drone's track, is reported and the file stays as it was.
+- With `owner`, `clean` also removes the camera maker's own notes when the serial number stands there. DNG files keep them, because they are needed to develop the picture.
 - A position that is already in your Git history stays there. Cleaning the newest version doesn't change that.
-- Settings and files are treated as untrusted: no setting runs a command, nothing is loaded from the workspace, and links that lead out of it are not followed. The plugin takes no secrets.
+- Settings and files are treated as untrusted: no setting runs a command, nothing is loaded from the workspace, links that lead out of it are not followed, and the log never repeats a setting. The plugin takes no secrets.
 
 Made by the team of [Imagera](https://imagera.ai/). MIT license. The code was written with AI assistance (Claude Code).

@@ -3,6 +3,7 @@
 import json
 import os
 import pathlib
+import shutil
 import struct
 import subprocess
 import sys
@@ -26,7 +27,9 @@ def png() -> bytes:
     )
 
 
-class PhotoCheck(unittest.TestCase):
+class Repository(unittest.TestCase):
+    """A folder with photos, and the plugin run in it."""
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -42,10 +45,9 @@ class PhotoCheck(unittest.TestCase):
             subprocess.run(command, cwd=self.home, check=True, capture_output=True)
         return path
 
-    def run_plugin(self, files: list[str] | None = None, **settings: str) -> tuple[int, str]:
-        env = {"PATH": os.environ["PATH"], "LC_ALL": "C.UTF-8"} | {
-            f"PLUGIN_{k.upper()}": v for k, v in settings.items()
-        }
+    def run_plugin(self, files: object = None, extra: dict | None = None, **settings: str) -> tuple[int, str]:
+        env = {"PATH": os.environ["PATH"], "LC_ALL": "C.UTF-8"} | (extra or {})
+        env |= {f"PLUGIN_{name.upper()}": value for name, value in settings.items()}
         if files is not None:
             env["CI_PIPELINE_FILES"] = json.dumps(files)
         command = [sys.executable, "-I", SCRIPT]
@@ -53,6 +55,8 @@ class PhotoCheck(unittest.TestCase):
         self.assertEqual(run.stderr, "")
         return run.returncode, run.stdout
 
+
+class PhotoCheck(Repository):
     def test_a_place_fails_the_step_and_is_not_printed(self):
         self.photo("static/a.png", *PLACE)
         self.photo("static/b.png")
@@ -117,6 +121,25 @@ class PhotoCheck(unittest.TestCase):
         self.assertNotIn("GPS", left)
         self.assertNotIn("SerialNumber", left)
         self.assertIn("Ada Example", left)
+
+    def test_a_video_is_read_and_cleaned(self):
+        video = self.home / "place.mov"
+        shutil.copy(pathlib.Path(__file__).with_name("place.mov"), video)
+        code, log = self.run_plugin()
+        self.assertEqual(code, 1)
+        self.assertIn("carries the place", log)
+        self.assertEqual(self.run_plugin(clean="true")[0], 0)
+        self.assertNotIn(b"43.65", video.read_bytes())
+
+    def test_the_command_in_the_log_works(self):
+        shutil.copy(pathlib.Path(__file__).with_name("place.mov"), self.home / "FILE.mov")
+        self.photo("FILE.png", *PLACE)
+        command = self.run_plugin()[1].splitlines()[-1].strip()
+        for name in ("FILE.mov", "FILE.png"):
+            subprocess.run(
+                command.replace(" FILE", f" {name}"), shell=True, cwd=self.home, check=True, capture_output=True
+            )
+        self.assertEqual(self.run_plugin()[0], 0)
 
     def test_clean_does_not_touch_other_files(self):
         path = self.photo("a.png", *CREDIT)
@@ -183,7 +206,7 @@ class PhotoCheck(unittest.TestCase):
 
     def test_wrong_settings_are_named(self):
         self.photo("a.png")
-        for settings in ({"look_for": "gps"}, {"need": "credits"}, {"clean": "yes"}, {"paths": "[broken"}):
+        for settings in ({"look_for": "gps"}, {"need": "credits"}, {"clean": "yes"}, {"look_for": "location,nothing"}):
             code, log = self.run_plugin(**settings)
             self.assertEqual(code, 2, settings)
             self.assertTrue(log.startswith("Photo Check can't start: "), log)
