@@ -1,0 +1,61 @@
+name: test
+on:
+  push:
+    branches: [main]
+    tags: ["*.*.*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t photo-check:test .
+      - name: Tests, with the container's own Python and ExifTool
+        run: docker run --rm -v "$PWD:/src" -w /src --entrypoint python3 photo-check:test -m unittest -v
+      - name: A real pipeline that must fail, and one that must pass
+        env:
+          CLI: https://github.com/woodpecker-ci/woodpecker/releases/latest/download/woodpecker-cli_linux_amd64.tar.gz
+        run: |
+          mkdir -p "$RUNNER_TEMP/cli" "$RUNNER_TEMP/site/photos"
+          curl -fsSL "$CLI" | tar -xz -C "$RUNNER_TEMP/cli"
+          cp tests/pipelines/*.yaml "$RUNNER_TEMP/site/" && cd "$RUNNER_TEMP/site"
+          docker run --rm -v "$PWD:/w" -w /w --entrypoint sh photo-check:test -c '
+            printf "%s" iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== | base64 -d > photos/a.png
+            exiftool -q -overwrite_original -GPSLatitude=43.6532 -GPSLatitudeRef=N -GPSLongitude=79.3832 -GPSLongitudeRef=W -XMP-dc:Rights=Example photos/a.png'
+          "$RUNNER_TEMP/cli/woodpecker-cli" --version
+          if "$RUNNER_TEMP/cli/woodpecker-cli" exec finds.yaml > log.txt 2>&1; then cat log.txt; exit 1; fi
+          cat log.txt
+          grep -q "carries the place where it was taken" log.txt
+          if grep -q "43.65" log.txt; then exit 1; fi
+          "$RUNNER_TEMP/cli/woodpecker-cli" exec cleans.yaml 2>&1 | tee log.txt
+          grep -q "Cleaned in this workspace: 1" log.txt
+          grep -q "All 1 files are fine" log.txt
+  publish:
+    if: github.ref_type == 'tag'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+            ghcr.io/${{ github.repository }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Woodpecker CI plugin that finds photos with a GPS position, a serial number or no credit
+            org.opencontainers.image.licenses=MIT

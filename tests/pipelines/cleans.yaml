@@ -1,0 +1,12 @@
+# Must pass: the first step cleans, the second one finds nothing any more.
+steps:
+  - name: clean
+    image: photo-check:test
+    settings:
+      paths: photos
+      clean: true
+  - name: look
+    image: photo-check:test
+    settings:
+      paths: photos
+      need: copyright

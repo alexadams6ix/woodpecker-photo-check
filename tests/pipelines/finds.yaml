@@ -1,0 +1,7 @@
+# Must fail: one photo carries a place.
+steps:
+  - name: photos
+    image: photo-check:test
+    settings:
+      paths: [photos]
+      look_for: [location, owner]
