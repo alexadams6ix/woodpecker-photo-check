@@ -50,6 +50,9 @@ linters:
               chmod +x /usr/local/bin/photo-check
     native_install:
       method: runtime_provided
+      requires:
+        - runtime: python
+          version: ">=3.10"
       platforms: []
       unsupported:
         linux/amd64: &reason Needs ExifTool, a Perl program that this plugin installs in the Docker image only
