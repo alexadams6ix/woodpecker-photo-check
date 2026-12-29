@@ -38,7 +38,7 @@ Or name the files, and it prints one finding a line:
 python3 photo_check.py --look-for=location --need=credit static/team.jpg
 ```
 
-It ends with 0 when all is well, 1 when a file needs a look, and 2 when a setting is wrong.
+It ends with 0 when all is well, 1 when a file needs a look, and 2 when a setting is wrong or a folder can't be read.
 
 ## Tests
 
