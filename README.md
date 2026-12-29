@@ -5,7 +5,7 @@ Stops photos that carry a GPS position, a camera serial number or no credit befo
 ```yaml
 steps:
   - name: photos
-    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.0.0
+    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.1.0
     settings:
       paths: static
 ```

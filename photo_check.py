@@ -13,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 
+VERSION = "1.1.0"
+
 PICTURES = (
     ".jpg",
     ".jpeg",
@@ -253,24 +255,19 @@ def clean_one(home: str, path: str, row: dict, look_for: list[str]) -> dict | No
         return after
 
 
-def main(home: str) -> int:
+def look(home: str, paths: list[str], clean: bool = False) -> tuple[dict[str, dict[str, str]], int]:
+    """What each file gives away or lacks, by the name of the setting that asked, and how many files were cleaned."""
     look_for = choices("look_for", LOOK_FOR, ("location",))
     need, ai_pictures = choices("need", NEED), patterns("ai_pictures")
-    clean, warn_only = switch("clean"), switch("warn_only")
-
-    paths = chosen(home)
-    if not paths:
-        print("No pictures or videos to look at.")
-        return 0
-    rows = read(home, [path for path in paths if not odd_name(path)])
+    rows = read(home, [path for path in paths if not odd_name(path)]) if paths else {}
     found, cleaned = {}, 0
     for path in paths:
         row, stuck = rows.get(path), ""
         if odd_name(path):
-            found[path] = ["has a name that can't be checked. Please rename it."]
+            found[path] = {"unreadable": "has a name that can't be checked. Please rename it."}
             continue
         if not readable(row):
-            found[path] = ["could not be read. Is it a Git LFS pointer or a broken file?"]
+            found[path] = {"unreadable": "could not be read. Is it a Git LFS pointer or a broken file?"}
             continue
         if clean and any(tells(row, name) for name in look_for):
             after = clean_one(home, path, row, look_for)
@@ -280,19 +277,63 @@ def main(home: str) -> int:
                 "" if after else ", and it could not be taken out",
             )
         wanted = [name for name in NEED if name in need or (name == "ai_mark" and fits(path, ai_pictures))]
-        what = [LOOK_FOR[name] + stuck for name in look_for if tells(row, name)]
-        what += [NEED[name] for name in wanted if lacks(row, name)]
+        what = {name: LOOK_FOR[name] + stuck for name in look_for if tells(row, name)}
+        what |= {name: NEED[name] for name in wanted if lacks(row, name)}
         if what:
             found[path] = what
+    return found, cleaned
 
+
+def relative(home: str, path: str) -> str:
+    """Folders can have two names, on a Mac /tmp is /private/tmp. A link to a file stays the link."""
+    folder, name = os.path.split(path)
+    return os.path.relpath(os.path.join(os.path.realpath(folder or home), name), os.path.realpath(home))
+
+
+def command_line(home: str, arguments: list[str]) -> int:
+    """photo_check.py [--look-for=…] [--need=…] [--ai-pictures=…] FILE …, one finding a line, for editors and linters."""
+    paths = []
+    for at, argument in enumerate(arguments):
+        name, _, value = argument.partition("=")
+        if argument == "--":
+            paths += arguments[at + 1 :]
+            break
+        if name in ("--look-for", "--need", "--ai-pictures"):
+            os.environ[f"PLUGIN_{name[2:].replace('-', '_').upper()}"] = value
+        elif argument == "--version":
+            print(f"photo-check {VERSION}")
+            return 0
+        elif argument in ("-h", "--help"):
+            print(command_line.__doc__)
+            return 0
+        elif argument.startswith("-"):
+            raise Wrong("this option is unknown, --help shows the known ones")
+        else:
+            paths.append(argument)
+    paths = list(dict.fromkeys(relative(home, path) for path in paths))
+    if missing := [path for path in paths if not inside(home, path)]:
+        raise Wrong(f"{printable(missing[0])} is not a file in this folder")
+    found, _ = look(home, paths)
+    for path, what in found.items():
+        print("\n".join(f"{printable(path)}: [{name}] {line}" for name, line in what.items()))
+    return 1 if found else 0
+
+
+def main(home: str) -> int:
+    clean, warn_only = switch("clean"), switch("warn_only")
+    paths = chosen(home)
+    found, cleaned = look(home, paths, clean)
+    if not paths:
+        print("No pictures or videos to look at.")
+        return 0
     for path, what in found.items():
         print(f"▶  {printable(path)}")
-        print("\n".join(f"   {line}" for line in what))
+        print("\n".join(f"   {line}" for line in what.values()))
     print("▶  Result")
     if cleaned:
         print(f"Cleaned in this workspace: {cleaned}. The files in the repository are as they were.")
     print(f"{len(found)} of {len(paths)} files need a look." if found else f"All {len(paths)} files are fine.")
-    if not clean and any(LOOK_FOR["location"] in what for what in found.values()):
+    if not clean and any(what.get("location") == LOOK_FOR["location"] for what in found.values()):
         print("The position is not printed, because this log may be public. To take it out of a file:")
         print("  exiftool -overwrite_original " + " ".join(f"'-{tag}='" for tag in BY_HAND) + " FILE")
     return 1 if found and not warn_only else 0
@@ -300,7 +341,7 @@ def main(home: str) -> int:
 
 if __name__ == "__main__":
     try:
-        sys.exit(main(os.getcwd()))
+        sys.exit(command_line(os.getcwd(), sys.argv[1:]) if sys.argv[1:] else main(os.getcwd()))
     except Wrong as error:
         print(f"Photo Check can't start: {error}.")
         sys.exit(2)

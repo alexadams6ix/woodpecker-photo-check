@@ -32,9 +32,44 @@ jobs:
           "$RUNNER_TEMP/cli/woodpecker-cli" exec cleans.yaml 2>&1 | tee log.txt
           grep -q "Cleaned in this workspace: 1" log.txt
           grep -q "All 1 files are fine" log.txt
+  megalinter:
+    runs-on: ubuntu-latest
+    env:
+      PLUGIN: mega-linter-plugin-photo-check/photo-check.megalinter-descriptor.yml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: The descriptor fits this version of the script, and MegaLinter's own rules
+        run: |
+          grep -q "$(sha256sum photo_check.py | cut -d' ' -f1)" "$PLUGIN"
+          npx --yes mega-linter-runner@beta --check-plugin "$PLUGIN"
+      - name: Real runs, one that must pass and one that must fail
+        run: |
+          sed -i "s|woodpecker-photo-check/1.1.0/photo_check|woodpecker-photo-check/${{ github.event.pull_request.head.sha || github.sha }}/photo_check|" "$PLUGIN"
+          sudo apt-get install -y -q libimage-exiftool-perl > /dev/null
+          mkdir -p site/good site/bad && cp -r mega-linter-plugin-photo-check site/ && cd site
+          printf '%s' iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== | base64 -d | tee good/a.png good/b.png bad/a.png > bad/b.png
+          exiftool -q -overwrite_original -GPSLatitude=43.6532 -GPSLatitudeRef=N -GPSLongitude=79.3832 -GPSLongitudeRef=W bad/a.png
+          run() {
+            docker run --rm -v "$PWD:/tmp/lint" -e PLUGINS="file://$PLUGIN" -e ENABLE_LINTERS=PICTURES_PHOTO_CHECK -e SARIF_REPORTER=true \
+              -e FLAVOR_SUGGESTIONS=false -e FILTER_REGEX_INCLUDE="$1/" -e REPORT_OUTPUT_FOLDER="/tmp/lint/reports/$1" -e VALIDATE_ALL_CODEBASE=true \
+              ghcr.io/oxsecurity/megalinter-ci_light:beta > "$1.txt" 2>&1
+          }
+          run good || { cat good.txt; exit 1; }
+          tail -40 good.txt
+          if run bad; then cat bad.txt; exit 1; fi
+          tail -60 bad.txt
+          grep -q "carries the place where it was taken" bad.txt
+          if grep -rq "43.65" bad.txt reports; then exit 1; fi
+          sudo python3 -c "
+          import json
+          runs = json.load(open('reports/bad/megalinter-report.sarif'))['runs']
+          found = [(r['ruleId'], r['locations'][0]['physicalLocation']['artifactLocation']['uri']) for run in runs for r in run['results']]
+          print(found)
+          assert len(found) == 1 and found[0][0] == 'location' and found[0][1].endswith('bad/a.png'), found"
   publish:
     if: github.ref_type == 'tag'
-    needs: test
+    needs: [test, megalinter]
     runs-on: ubuntu-latest
     permissions:
       contents: read

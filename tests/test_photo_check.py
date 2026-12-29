@@ -212,5 +212,60 @@ class PhotoCheck(Repository):
             self.assertTrue(log.startswith("Photo Check can't start: "), log)
 
 
+class CommandLine(Repository):
+    """One finding a line, as editors and linters read it."""
+
+    def lines(self, *arguments: str) -> tuple[int, list[str]]:
+        env = {"PATH": os.environ["PATH"], "LC_ALL": "C.UTF-8"}
+        run = subprocess.run(
+            [sys.executable, "-I", SCRIPT, *arguments],
+            cwd=self.home,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(run.stderr, "")
+        return run.returncode, run.stdout.splitlines()
+
+    def test_one_finding_a_line(self):
+        self.photo("photos/a.png", *PLACE)
+        self.photo("photos/b.png", *CREDIT)
+        said = "photos/a.png: [location] carries the place where it was taken"
+        self.assertEqual(self.lines("photos/a.png", "photos/b.png"), (1, [said]))
+        self.assertEqual(self.lines(str(self.home / "photos/a.png")), (1, [said]))
+        self.assertEqual(self.lines("photos/b.png"), (0, []))
+
+    def test_options(self):
+        self.photo("a.png", *PLACE)
+        self.photo("ai/b.png", *CREDIT)
+        self.assertEqual(
+            self.lines("--look-for=nothing", "--need=credit,copyright", "--ai-pictures=ai", "a.png", "ai/b.png"),
+            (
+                1,
+                [
+                    "a.png: [credit] names nobody who made it",
+                    "a.png: [copyright] has no copyright note",
+                    "ai/b.png: [ai_mark] does not say that AI made it",
+                ],
+            ),
+        )
+
+    def test_what_is_not_a_photo_of_this_folder(self):
+        (self.home / "broken.png").write_text("version https://git-lfs.github.com/spec/v1")
+        code, said = self.lines("broken.png")
+        self.assertEqual((code, said[0][:26]), (1, "broken.png: [unreadable] c"))
+        (self.home.parent / "outside.png").write_bytes(png())
+        (self.home / "link.png").symlink_to("../outside.png")
+        for wrong in ("missing.png", "../outside.png", "link.png", "--what"):
+            code, said = self.lines(wrong)
+            self.assertEqual(code, 2)
+            self.assertIn("can't start", said[0])
+
+    def test_a_name_that_looks_like_an_option(self):
+        self.photo("--need=credit.png", *PLACE)
+        self.assertEqual(self.lines("--", "--need=credit.png")[0], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

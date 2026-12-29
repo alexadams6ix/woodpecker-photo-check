@@ -1,0 +1,59 @@
+---
+# MegaLinter plugin: what do the pictures and videos of a repository give away?
+#
+#   PLUGINS:
+#     - https://raw.githubusercontent.com/alexadams6ix/woodpecker-photo-check/1.1.0/mega-linter-plugin-photo-check/photo-check.megalinter-descriptor.yml
+descriptor_id: PICTURES
+descriptor_type: other
+descriptor_flavors:
+  - all_flavors
+file_extensions: [".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".webp", ".heic", ".heif", ".hif", ".avif", ".tif", ".tiff", ".gif", ".dng", ".mp4", ".mov", ".m4v"]
+linters:
+  - linter_name: photo-check
+    name: PICTURES_PHOTO_CHECK
+    linter_text: |
+      **photo-check** finds photos and videos that carry the place where they were taken. It can also look for the serial number of the camera and the name of its owner, and for files without a credit, a copyright note or the note that AI made them.
+
+      It reads the notes inside the files with [ExifTool](https://exiftool.org/). It never prints the position, because build logs are often public, it sends nothing anywhere, and it does not change your files.
+
+      Settings go into `PICTURES_PHOTO_CHECK_ARGUMENTS`, for example `["--look-for=location,owner", "--need=credit,copyright"]`. `--ai-pictures=static/ai` asks for the AI note in one folder only.
+    linter_url: https://github.com/alexadams6ix/woodpecker-photo-check
+    linter_repo: https://github.com/alexadams6ix/woodpecker-photo-check
+    linter_rules_url: https://github.com/alexadams6ix/woodpecker-photo-check/blob/main/docs.md#settings
+    linter_rules_configuration_url: https://github.com/alexadams6ix/woodpecker-photo-check/blob/main/docs.md#settings
+    linter_spdx_license: MIT
+    linter_speed: 4
+    cli_lint_mode: list_of_files
+    supported_cli_lint_modes:
+      - file
+      - list_of_files
+    cli_executable: photo-check
+    cli_version_arg_name: "--version"
+    cli_help_arg_name: "--help"
+    cli_lint_errors_count: regex_count
+    cli_lint_errors_regex: "(?m)^.+: \\[[a-z_]+\\] "
+    can_output_sarif: true
+    sarif_text_regex: "^(?P<path>.+): \\[(?P<rule>[a-z_]+)\\] (?P<message>.+)$"
+    examples:
+      - "photo-check static/team.jpg"
+      - "photo-check --look-for=location,owner --need=credit static/team.jpg"
+    install:
+      dockerfile:
+        - |-
+          RUN apk add --no-cache perl && \
+              curl -fsSL -o /tmp/exiftool.tar.gz https://github.com/exiftool/exiftool/archive/refs/tags/13.71.tar.gz && \
+              echo "271030b6882de268b7a6b45d62289b549b1560bb2803df135c421b78f62856c7  /tmp/exiftool.tar.gz" | sha256sum -c - && \
+              mkdir -p /opt/exiftool && tar -xzf /tmp/exiftool.tar.gz -C /opt/exiftool --strip-components=1 && rm /tmp/exiftool.tar.gz && \
+              ln -sf /opt/exiftool/exiftool /usr/local/bin/exiftool && \
+              curl -fsSL -o /usr/local/bin/photo-check https://raw.githubusercontent.com/alexadams6ix/woodpecker-photo-check/1.1.0/photo_check.py && \
+              echo "14d7cd329d3e7f8b1cae1a9328513f8553f3dce9d4e250712893e21d351a0555  /usr/local/bin/photo-check" | sha256sum -c - && \
+              chmod +x /usr/local/bin/photo-check
+    native_install:
+      method: runtime_provided
+      platforms: []
+      unsupported:
+        linux/amd64: &reason Needs ExifTool, a Perl program that this plugin installs in the Docker image only
+        linux/arm64: *reason
+        darwin/amd64: *reason
+        darwin/arm64: *reason
+        windows/amd64: *reason

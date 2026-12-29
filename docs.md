@@ -35,7 +35,7 @@ Stop a pull request that brings a photo with a position:
 ```yaml
 steps:
   - name: photos
-    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.0.0
+    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.1.0
     settings:
       paths: static
       changed_only: true
@@ -48,7 +48,7 @@ Clean the photos for the website, and ask for a credit on each one:
 ```yaml
 steps:
   - name: photos
-    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.0.0
+    image: ghcr.io/alexadams6ix/woodpecker-photo-check:1.1.0
     settings:
       paths: static/team,static/press
       look_for: location,owner
